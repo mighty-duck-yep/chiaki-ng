@@ -3,6 +3,7 @@
 #include <jni.h>
 
 #include <android/log.h>
+#include <pthread.h>
 
 #include <chiaki/common.h>
 #include <chiaki/log.h>
@@ -370,13 +371,37 @@ JNIEXPORT void JNICALL JNI_FCN(sessionFree)(JNIEnv *env, jobject obj, jlong ptr)
 	AndroidChiakiSession *session = (AndroidChiakiSession *)ptr;
 	if(!session)
 		return;
+
 	CHIAKI_LOGI(session->log, "Shutting down JNI Session");
+	__android_log_print(ANDROID_LOG_INFO, "ChiakiDbg",
+		"sessionFree enter session=%p video_decoder=%p mutex=%p codec=%p window=%p tid=%lu",
+		(void *)session,
+		(void *)&session->video_decoder,
+		(void *)&session->video_decoder.codec_mutex,
+		(void *)session->video_decoder.codec,
+		(void *)session->video_decoder.window,
+		(unsigned long)pthread_self());
+
 	chiaki_session_fini(&session->session);
+
+	__android_log_print(ANDROID_LOG_INFO, "ChiakiDbg",
+		"sessionFree after session_fini session=%p codec=%p window=%p tid=%lu",
+		(void *)session,
+		(void *)session->video_decoder.codec,
+		(void *)session->video_decoder.window,
+		(unsigned long)pthread_self());
+
 	android_chiaki_video_decoder_fini(&session->video_decoder);
 	android_chiaki_audio_decoder_fini(&session->audio_decoder);
 	android_chiaki_audio_output_free(session->audio_output);
 	E->DeleteGlobalRef(env, session->java_session);
 	E->DeleteGlobalRef(env, session->java_session_class);
+
+	__android_log_print(ANDROID_LOG_INFO, "ChiakiDbg",
+		"sessionFree before free session=%p tid=%lu",
+		(void *)session,
+		(unsigned long)pthread_self());
+
 	CHIAKI_LOGI(session->log, "JNI Session has quit");
 	android_chiaki_file_log_fini(session->log);
 	free(session->log);
